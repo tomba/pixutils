@@ -46,13 +46,19 @@ def parse_filename_heuristics(filename):
             result['range'] = part_lower
             remaining_parts.remove(part)
 
-    for part in remaining_parts[:]:
-        try:
-            result['format'] = PixelFormats.find_by_name(part)
-            remaining_parts.remove(part)
+    # A format name can hold underscores itself (PISP_COMP1_RGGB), so look at
+    # runs of consecutive parts, the longest first.
+    for count in range(len(remaining_parts), 0, -1):
+        for first in range(len(remaining_parts) - count + 1):
+            name = '_'.join(remaining_parts[first : first + count])
+            try:
+                result['format'] = PixelFormats.find_by_name(name)
+            except StopIteration:
+                continue
+            del remaining_parts[first : first + count]
             break
-        except StopIteration:
-            continue
+        if 'format' in result:
+            break
 
     if 'format' not in result:
         return None

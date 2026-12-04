@@ -44,8 +44,9 @@ def _can_use_opencv_yuv(fmt: PixelFormat, options: dict | None) -> bool:
 
 
 def _can_use_opencv_raw(fmt: PixelFormat, options: dict | None) -> bool:
-    # Only unpacked formats are supported (not packed 10P/12P)
-    if fmt.csi2_packed:
+    # Only unpacked formats are supported (not packed 10P/12P, nor the PiSP
+    # compressed formats)
+    if fmt.csi2_packed or fmt.pisp_compressed:
         return False
 
     # Only use OpenCV if demosaic_method is 'opencv' or not specified

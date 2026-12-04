@@ -83,6 +83,20 @@ TEST_DATA = [
         strides=[1920 * 5 // 4],
         sizes=[1920 * 5 // 4 * 1080],
     ),
+    FormatTestData(
+        format=PixelFormats.PISP_COMP1_RGGB,
+        width=1920,
+        height=1080,
+        strides=[1920 * 1],
+        sizes=[1920 * 1 * 1080],
+    ),
+    FormatTestData(
+        format=PixelFormats.PISP_COMP2_MONO,
+        width=1920,
+        height=1080,
+        strides=[1920 * 1],
+        sizes=[1920 * 1 * 1080],
+    ),
 ]
 
 
@@ -140,3 +154,34 @@ def test_extrapolate_raises_on_non_integer_result():
 def test_extrapolate_raises_on_invalid_plane_index():
     with pytest.raises(RuntimeError):
         PixelFormats.NV12.extrapolate_stride(1920, 2)
+
+
+PISP_PHASES = ['RGGB', 'GRBG', 'GBRG', 'BGGR']
+
+
+@pytest.mark.parametrize('comp', [1, 2])
+@pytest.mark.parametrize('phase', PISP_PHASES)
+def test_pisp_bayer_properties(comp: int, phase: str):
+    fmt = PixelFormats.find_by_name(f'PISP_COMP{comp}_{phase}')
+    assert fmt.pisp_compressed
+    assert fmt.bayer_pattern == phase
+    assert fmt.raw_bitspp == 16
+    assert not fmt.csi2_packed
+
+
+@pytest.mark.parametrize('comp', [1, 2])
+def test_pisp_mono_properties(comp: int):
+    fmt = PixelFormats.find_by_name(f'PISP_COMP{comp}_MONO')
+    assert fmt.pisp_compressed
+    assert fmt.bayer_pattern is None
+
+
+def test_pisp_compressed_is_false_for_other_formats():
+    others = [f for f in PixelFormats.get_formats() if not f.name.startswith('PISP_')]
+    assert others
+    assert not any(f.pisp_compressed for f in others)
+
+
+def test_pisp_width_aligns_to_blocks():
+    assert PixelFormats.PISP_COMP1_RGGB.align_pixels(636, 479) == (640, 480)
+    assert PixelFormats.PISP_COMP1_MONO.align_pixels(636, 479) == (640, 479)

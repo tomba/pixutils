@@ -17,6 +17,10 @@ from pixutils.formats import PixelColorEncoding, PixelFormat, PixelFormats
 # require width % 6 == 0 and XYYY2101010 which requires width % 3 == 0), so
 # WIDTH=636 lets every format pass fmt.stride()'s alignment assertion.
 # Height alignment LCM is 2, so HEIGHT=480 was already fine.
+#
+# The PiSP compressed formats need width % 8 == 0 on top of that, which 636
+# does not give. frame_size() widens the frame for them; everything else is
+# tested at WIDTH x HEIGHT.
 WIDTH = 636
 HEIGHT = 480
 
@@ -46,10 +50,16 @@ def get_bit_mask(fmt: PixelFormat):
     return None
 
 
+def frame_size(fmt: PixelFormat) -> tuple[int, int]:
+    """The (width, height) a format is tested at: WIDTH x HEIGHT, aligned up
+    to the format's pixel alignment."""
+    return fmt.align_pixels(WIDTH, HEIGHT)
+
+
 def generate_test_buffer(fmt: PixelFormat):
     rnd = np.random.Generator(np.random.PCG64(SEED))
 
-    size = fmt.framesize(WIDTH, HEIGHT)
+    size = fmt.framesize(*frame_size(fmt))
 
     buf = np.frombuffer(rnd.bytes(size), dtype=np.uint8)
 
@@ -66,7 +76,8 @@ def generate_test_buffer(fmt: PixelFormat):
 def generate_test_case(pixel_format, options=None):
     try:
         src_buf = generate_test_buffer(pixel_format)
-        rgb_buf = buffer_to_bgr888(pixel_format, WIDTH, HEIGHT, 0, src_buf, options or {})
+        width, height = frame_size(pixel_format)
+        rgb_buf = buffer_to_bgr888(pixel_format, width, height, 0, src_buf, options or {})
 
         src_sha = hashlib.sha256(src_buf.tobytes()).hexdigest()
         rgb_sha = hashlib.sha256(rgb_buf.tobytes()).hexdigest()
@@ -193,12 +204,13 @@ def generate_test_data():
 def save_test_data():
     for test_case in FMTS:
         src_buf = generate_test_buffer(test_case.pixel_format)
+        width, height = frame_size(test_case.pixel_format)
         rgb_buf = buffer_to_bgr888(
-            test_case.pixel_format, WIDTH, HEIGHT, 0, src_buf, test_case.options
+            test_case.pixel_format, width, height, 0, src_buf, test_case.options
         )
 
         # Use test_case description for file naming to handle options
-        base_name = f'{WIDTH}x{HEIGHT}-{test_case.description}'
+        base_name = f'{width}x{height}-{test_case.description}'
         src_file = f'{base_name}.bin.gz'
         rgb_file = f'{base_name}-BGR888.bin.gz'
 
@@ -220,11 +232,12 @@ PADDING_BYTES = 128
 
 def _make_padded_buf(fmt: PixelFormat, base_buf: np.ndarray) -> np.ndarray:
     buf_u8 = np.ascontiguousarray(base_buf).view(np.uint8)
+    width, height = frame_size(fmt)
     planes = []
     offset = 0
     for i in range(len(fmt.planes)):
-        stride = fmt.stride(WIDTH, i)
-        plane_size = fmt.planesize(stride, HEIGHT, i)
+        stride = fmt.stride(width, i)
+        plane_size = fmt.planesize(stride, height, i)
         plane_height = plane_size // stride
         rows = buf_u8[offset : offset + plane_size].reshape((plane_height, stride))
         padding = np.zeros((plane_height, PADDING_BYTES), dtype=np.uint8)
@@ -249,9 +262,10 @@ def _case_id(test_case):
 @pytest.mark.parametrize('test_case', FMTS, ids=_case_id)
 def test_conv(test_case):
     src_buf = generate_test_buffer(test_case.pixel_format)
+    width, height = frame_size(test_case.pixel_format)
     try:
         rgb_buf = buffer_to_bgr888(
-            test_case.pixel_format, WIDTH, HEIGHT, 0, src_buf, test_case.options
+            test_case.pixel_format, width, height, 0, src_buf, test_case.options
         )
     except NotImplementedError:
         pytest.skip('No backend available')
@@ -268,21 +282,22 @@ def test_conv(test_case):
 def test_conv_stride(test_case, padded):
     fmt = test_case.pixel_format
     base_buf = generate_test_buffer(fmt)
+    width, height = frame_size(fmt)
 
     if len(fmt.planes) == 1:
-        stride = fmt.stride(WIDTH, 0)
+        stride = fmt.stride(width, 0)
         bpl: int | tuple[int, ...] = stride + PADDING_BYTES if padded else stride
     else:
         bpl = (
-            tuple(fmt.stride(WIDTH, i) + PADDING_BYTES for i in range(len(fmt.planes)))
+            tuple(fmt.stride(width, i) + PADDING_BYTES for i in range(len(fmt.planes)))
             if padded
-            else tuple(fmt.stride(WIDTH, i) for i in range(len(fmt.planes)))
+            else tuple(fmt.stride(width, i) for i in range(len(fmt.planes)))
         )
 
     test_buf = _make_padded_buf(fmt, base_buf) if padded else base_buf
 
     try:
-        rgb_buf = buffer_to_bgr888(fmt, WIDTH, HEIGHT, bpl, test_buf, test_case.options)
+        rgb_buf = buffer_to_bgr888(fmt, width, height, bpl, test_buf, test_case.options)
     except NotImplementedError:
         pytest.skip('No backend available')
 
@@ -295,13 +310,14 @@ def _make_extrapolated_padded_buf(
 ) -> np.ndarray:
     """Pad each plane by the amount implied by extrapolating plane 0's padded stride."""
     buf_u8 = np.ascontiguousarray(base_buf).view(np.uint8)
-    padded0 = fmt.stride(WIDTH, 0) + plane0_padding
+    width, height = frame_size(fmt)
+    padded0 = fmt.stride(width, 0) + plane0_padding
     planes = []
     offset = 0
     for i in range(len(fmt.planes)):
-        natural = fmt.stride(WIDTH, i)
+        natural = fmt.stride(width, i)
         padded = fmt.extrapolate_stride(padded0, i)
-        plane_size = fmt.planesize(natural, HEIGHT, i)
+        plane_size = fmt.planesize(natural, height, i)
         plane_height = plane_size // natural
         rows = buf_u8[offset : offset + plane_size].reshape((plane_height, natural))
         padding = np.zeros((plane_height, padded - natural), dtype=np.uint8)
@@ -331,13 +347,14 @@ def _int_stride_cases():
 def test_conv_int_stride(test_case, padded):
     fmt = test_case.pixel_format
     base_buf = generate_test_buffer(fmt)
+    width, height = frame_size(fmt)
 
-    plane0_stride = fmt.stride(WIDTH, 0)
+    plane0_stride = fmt.stride(width, 0)
     bpl = plane0_stride + PADDING_BYTES if padded else plane0_stride
     test_buf = _make_extrapolated_padded_buf(fmt, base_buf, PADDING_BYTES) if padded else base_buf
 
     try:
-        rgb_buf = buffer_to_bgr888(fmt, WIDTH, HEIGHT, bpl, test_buf, test_case.options)
+        rgb_buf = buffer_to_bgr888(fmt, width, height, bpl, test_buf, test_case.options)
     except NotImplementedError:
         pytest.skip('No backend available')
 

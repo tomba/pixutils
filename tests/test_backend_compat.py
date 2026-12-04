@@ -8,7 +8,7 @@ import itertools
 
 import numpy as np
 import pytest
-from test_conv import HEIGHT, WIDTH, generate_test_buffer  # type: ignore[import-not-found]
+from test_conv import frame_size, generate_test_buffer  # type: ignore[import-not-found]
 
 from pixutils.conv import buffer_to_bgr888
 from pixutils.formats import PixelColorEncoding, PixelFormat, PixelFormats
@@ -69,8 +69,9 @@ def _format_options(fmt: PixelFormat) -> dict:
 
 # A small probe size used at test-discovery time to find out which backends
 # actually handle a given format. 48 is a multiple of every width alignment
-# used by the defined formats (LCM is 12: driven by P030/P230 at 6 and
-# XYYY2101010 at 3), and 32 is a multiple of every height alignment (LCM 2).
+# used by the defined formats (LCM is 24: driven by P030/P230 at 6,
+# XYYY2101010 at 3 and the PiSP compressed formats at 8), and 32 is a multiple
+# of every height alignment (LCM 2).
 # The buffer is sized as 48×32 × 8 bytes/pixel × 3 planes — an upper bound
 # over every defined format at the probe dimensions; `to_bgr888` slices it
 # down to the real framesize.
@@ -126,6 +127,7 @@ def _compat_cases():
 def test_compat(fmt: PixelFormat, b1: str, b2: str):
     base_opts = _format_options(fmt)
     buf = generate_test_buffer(fmt)
-    out1 = buffer_to_bgr888(fmt, WIDTH, HEIGHT, 0, buf, dict(base_opts) | {'backends': [b1]})
-    out2 = buffer_to_bgr888(fmt, WIDTH, HEIGHT, 0, buf, dict(base_opts) | {'backends': [b2]})
+    width, height = frame_size(fmt)
+    out1 = buffer_to_bgr888(fmt, width, height, 0, buf, dict(base_opts) | {'backends': [b1]})
+    out2 = buffer_to_bgr888(fmt, width, height, 0, buf, dict(base_opts) | {'backends': [b2]})
     compare_bgr(out1, out2, _category(fmt))
