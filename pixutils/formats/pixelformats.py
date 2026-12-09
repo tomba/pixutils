@@ -1219,7 +1219,7 @@ class PixelFormats:
 
 
     PISP_COMP2_RGGB = PixelFormat('PISP_COMP2_RGGB',
-        None, 'PC2R', None,
+        None, 'PC2R', 'RGGB_PISP_COMP2',
         PixelColorEncoding.RAW,
         False,
         ( 8, 2 ),
@@ -1227,7 +1227,7 @@ class PixelFormats:
     )
 
     PISP_COMP2_GRBG = PixelFormat('PISP_COMP2_GRBG',
-        None, 'PC2G', None,
+        None, 'PC2G', 'GRBG_PISP_COMP2',
         PixelColorEncoding.RAW,
         False,
         ( 8, 2 ),
@@ -1235,7 +1235,7 @@ class PixelFormats:
     )
 
     PISP_COMP2_GBRG = PixelFormat('PISP_COMP2_GBRG',
-        None, 'PC2g', None,
+        None, 'PC2g', 'GBRG_PISP_COMP2',
         PixelColorEncoding.RAW,
         False,
         ( 8, 2 ),
@@ -1243,7 +1243,7 @@ class PixelFormats:
     )
 
     PISP_COMP2_BGGR = PixelFormat('PISP_COMP2_BGGR',
-        None, 'PC2B', None,
+        None, 'PC2B', 'BGGR_PISP_COMP2',
         PixelColorEncoding.RAW,
         False,
         ( 8, 2 ),
@@ -1251,7 +1251,7 @@ class PixelFormats:
     )
 
     PISP_COMP2_MONO = PixelFormat('PISP_COMP2_MONO',
-        None, 'PC2M', None,
+        None, 'PC2M', 'MONO_PISP_COMP2',
         PixelColorEncoding.YUV,
         False,
         ( 8, 1 ),
