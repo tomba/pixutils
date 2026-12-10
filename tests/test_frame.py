@@ -314,12 +314,12 @@ def test_crop_misaligned_raises():
 @pytest.mark.parametrize(
     ('fmt', 'rect'),
     [
-        # Y210 packs two pixels into one 8-byte block, but declares
-        # pixel_align (1, 1), so an odd x or w has no byte representation.
+        # Y210 packs two pixels into one 8-byte block, so an odd x or w has
+        # no byte representation.
         (PixelFormats.Y210, (1, 0, 8, 4)),
         (PixelFormats.Y210, (0, 0, 7, 4)),
-        # YUV420 declares pixel_align (1, 1) as well, but its chroma planes
-        # are subsampled by 2 in both directions.
+        # YUV420 declares pixel_align (1, 1), but its chroma planes are
+        # subsampled by 2 in both directions.
         (PixelFormats.YUV420, (1, 0, 8, 4)),
         (PixelFormats.YUV420, (0, 1, 8, 4)),
         (PixelFormats.YUV420, (0, 0, 7, 4)),

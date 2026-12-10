@@ -673,7 +673,7 @@ class PixelFormats:
         None,
         PixelColorEncoding.YUV,
         False,
-        ( 1, 1 ),
+        ( 2, 1 ),
         ( ( 8, 2, 1, 1 ), ),
     )
 
@@ -683,7 +683,7 @@ class PixelFormats:
         None,
         PixelColorEncoding.YUV,
         False,
-        ( 1, 1 ),
+        ( 2, 1 ),
         ( ( 8, 2, 1, 1 ), ),
     )
 
@@ -693,7 +693,7 @@ class PixelFormats:
         None,
         PixelColorEncoding.YUV,
         False,
-        ( 1, 1 ),
+        ( 2, 1 ),
         ( ( 8, 2, 1, 1 ), ),
     )
 

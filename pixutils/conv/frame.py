@@ -176,9 +176,8 @@ class Frame:
         crop origin has to land on a whole macropixel block of every plane, and
         on a whole chroma sample of every subsampled plane. Most formats
         declare that in ``pixel_align`` already, but a few do not --
-        Y210/Y212/Y216 pack two pixels into one block while declaring
-        ``pixel_align (1, 1)``, and YUV420/YUV422 (plus their VU twins) declare
-        ``(1, 1)`` with 2x-subsampled chroma planes.
+        YUV420/YUV422 (plus their VU twins) declare ``pixel_align (1, 1)``
+        with 2x-subsampled chroma planes.
         """
         fmt = self.fmt
         ax, ay = fmt.pixel_align

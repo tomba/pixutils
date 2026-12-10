@@ -140,3 +140,11 @@ def test_extrapolate_raises_on_non_integer_result():
 def test_extrapolate_raises_on_invalid_plane_index():
     with pytest.raises(RuntimeError):
         PixelFormats.NV12.extrapolate_stride(1920, 2)
+
+
+@pytest.mark.parametrize('name', ['YUYV', 'Y210', 'Y212', 'Y216'])
+def test_packed_422_width_aligns_to_two(name: str):
+    # One block holds two pixels that share a chroma sample, so there is no
+    # odd width.
+    fmt = PixelFormats.find_by_name(name)
+    assert fmt.align_pixels(21, 3) == (22, 3)
