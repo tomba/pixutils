@@ -76,16 +76,29 @@ class PixelFormat:
         return (_align_up(width, self.pixel_align[0]), _align_up(height, self.pixel_align[1]))
 
     @property
+    def pisp_compressed(self) -> bool:
+        """True for the Raspberry Pi PiSP compressed raw formats (PISP_COMP1_*, PISP_COMP2_*)."""
+        return self.name.startswith('PISP_COMP')
+
+    @property
     def bayer_pattern(self) -> str | None:
         """Returns Bayer pattern string (e.g., 'RGGB') for RAW formats, None otherwise."""
         if self.color != PixelColorEncoding.RAW:
             return None
+        if self.pisp_compressed:
+            return self.name[-4:]
         return self.name[1:5]
 
     @property
     def raw_bitspp(self) -> int:
-        """Returns bits-per-pixel for RAW formats."""
+        """Returns bits-per-pixel for RAW formats.
+
+        This is the depth of the samples. The PiSP compressed formats store
+        16-bit samples in 8 bits per pixel.
+        """
         assert self.color == PixelColorEncoding.RAW
+        if self.pisp_compressed:
+            return 16
         name = self.name
         if name.endswith('P'):
             return int(name[5:-1])
@@ -1163,6 +1176,94 @@ class PixelFormats:
         False,
         ( 2, 2 ),
         ( ( 4, 2 ), ),
+    )
+
+    # Raspberry Pi PiSP compressed raw formats. 16-bit samples in 8 bits per
+    # pixel, coded in blocks of 8 pixels. A row is stored in whole blocks, but
+    # the frame may end inside the last one, so the block does not show in the
+    # pixel alignment. COMP1 is the delta coding of compression mode 1, COMP2
+    # the companding of mode 2. The MONO formats are grey formats, YUV like
+    # Y8.
+
+    PISP_COMP1_RGGB = PixelFormat('PISP_COMP1_RGGB',
+        None, 'PC1R', 'RGGB_PISP_COMP1',
+        PixelColorEncoding.RAW,
+        False,
+        ( 2, 2 ),
+        ( ( 8, 8 ), ),
+    )
+
+    PISP_COMP1_GRBG = PixelFormat('PISP_COMP1_GRBG',
+        None, 'PC1G', 'GRBG_PISP_COMP1',
+        PixelColorEncoding.RAW,
+        False,
+        ( 2, 2 ),
+        ( ( 8, 8 ), ),
+    )
+
+    PISP_COMP1_GBRG = PixelFormat('PISP_COMP1_GBRG',
+        None, 'PC1g', 'GBRG_PISP_COMP1',
+        PixelColorEncoding.RAW,
+        False,
+        ( 2, 2 ),
+        ( ( 8, 8 ), ),
+    )
+
+    PISP_COMP1_BGGR = PixelFormat('PISP_COMP1_BGGR',
+        None, 'PC1B', 'BGGR_PISP_COMP1',
+        PixelColorEncoding.RAW,
+        False,
+        ( 2, 2 ),
+        ( ( 8, 8 ), ),
+    )
+
+    PISP_COMP1_MONO = PixelFormat('PISP_COMP1_MONO',
+        None, 'PC1M', 'MONO_PISP_COMP1',
+        PixelColorEncoding.YUV,
+        False,
+        ( 1, 1 ),
+        ( ( 8, 8 ), ),
+    )
+
+
+    PISP_COMP2_RGGB = PixelFormat('PISP_COMP2_RGGB',
+        None, 'PC2R', None,
+        PixelColorEncoding.RAW,
+        False,
+        ( 2, 2 ),
+        ( ( 8, 8 ), ),
+    )
+
+    PISP_COMP2_GRBG = PixelFormat('PISP_COMP2_GRBG',
+        None, 'PC2G', None,
+        PixelColorEncoding.RAW,
+        False,
+        ( 2, 2 ),
+        ( ( 8, 8 ), ),
+    )
+
+    PISP_COMP2_GBRG = PixelFormat('PISP_COMP2_GBRG',
+        None, 'PC2g', None,
+        PixelColorEncoding.RAW,
+        False,
+        ( 2, 2 ),
+        ( ( 8, 8 ), ),
+    )
+
+    PISP_COMP2_BGGR = PixelFormat('PISP_COMP2_BGGR',
+        None, 'PC2B', None,
+        PixelColorEncoding.RAW,
+        False,
+        ( 2, 2 ),
+        ( ( 8, 8 ), ),
+    )
+
+    PISP_COMP2_MONO = PixelFormat('PISP_COMP2_MONO',
+        None, 'PC2M', None,
+        PixelColorEncoding.YUV,
+        False,
+        ( 1, 1 ),
+        ( ( 8, 8 ), ),
     )
 
     # Compressed formats

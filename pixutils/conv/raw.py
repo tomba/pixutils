@@ -280,8 +280,13 @@ def _compute_demosaic_planes(
     return output
 
 
-def raw_to_bgr888(frame: Frame, options: None | dict) -> npt.NDArray[np.uint8]:
+def raw_to_bgr888(frame: Frame, options: None | dict) -> npt.NDArray[np.uint8] | None:
     fmt = frame.fmt
+
+    # There is no numpy decoder for the PiSP compressed formats.
+    if fmt.pisp_compressed:
+        return None
+
     width = frame.width
     height = frame.height
     data = frame.planes[0]

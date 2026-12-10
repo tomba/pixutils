@@ -83,6 +83,21 @@ TEST_DATA = [
         strides=[1920 * 5 // 4],
         sizes=[1920 * 5 // 4 * 1080],
     ),
+    # A row of 2028 pixels takes 254 blocks of 8 bytes, the last one half used.
+    FormatTestData(
+        format=PixelFormats.PISP_COMP1_RGGB,
+        width=2028,
+        height=1520,
+        strides=[2032],
+        sizes=[2032 * 1520],
+    ),
+    FormatTestData(
+        format=PixelFormats.PISP_COMP2_MONO,
+        width=1920,
+        height=1080,
+        strides=[1920 * 1],
+        sizes=[1920 * 1 * 1080],
+    ),
 ]
 
 
@@ -179,3 +194,38 @@ def test_stride_still_asserts_on_pixel_align():
         PixelFormats.YUYV.stride(21)
     with pytest.raises(AssertionError):
         PixelFormats.SRGGB10P.stride(2030)
+
+
+PISP_PHASES = ['RGGB', 'GRBG', 'GBRG', 'BGGR']
+
+
+@pytest.mark.parametrize('comp', [1, 2])
+@pytest.mark.parametrize('phase', PISP_PHASES)
+def test_pisp_bayer_properties(comp: int, phase: str):
+    fmt = PixelFormats.find_by_name(f'PISP_COMP{comp}_{phase}')
+    assert fmt.pisp_compressed
+    assert fmt.bayer_pattern == phase
+    assert fmt.raw_bitspp == 16
+    assert not fmt.csi2_packed
+
+
+@pytest.mark.parametrize('comp', [1, 2])
+def test_pisp_mono_properties(comp: int):
+    fmt = PixelFormats.find_by_name(f'PISP_COMP{comp}_MONO')
+    assert fmt.pisp_compressed
+    assert fmt.bayer_pattern is None
+
+
+def test_pisp_compressed_is_false_for_other_formats():
+    others = [f for f in PixelFormats.get_formats() if not f.name.startswith('PISP_')]
+    assert others
+    assert not any(f.pisp_compressed for f in others)
+
+
+def test_pisp_width_need_not_fill_a_block():
+    # The Bayer formats need whole 2x2 cells and the grey ones nothing, like
+    # the uncompressed formats. The block of 8 pixels only shows in the stride.
+    assert PixelFormats.PISP_COMP1_RGGB.align_pixels(2027, 1519) == (2028, 1520)
+    assert PixelFormats.PISP_COMP1_MONO.align_pixels(2027, 1519) == (2027, 1519)
+    assert PixelFormats.PISP_COMP1_RGGB.stride(2028) == 2032
+    assert PixelFormats.PISP_COMP1_MONO.stride(2027) == 2032
