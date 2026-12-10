@@ -5,7 +5,7 @@ import pytest
 
 from pixutils.conv import frame_to_bgr888, to_bgr888
 from pixutils.conv.frame import Frame
-from pixutils.formats import PixelFormats
+from pixutils.formats import PixelColorEncoding, PixelFormat, PixelFormats
 
 WIDTH = 16
 HEIGHT = 8
@@ -302,6 +302,23 @@ def test_crop_full_width_combined_is_a_tight_frame(fmt):
     except NotImplementedError:
         pytest.skip('No backend available')
     np.testing.assert_array_equal(frame_to_bgr888(rebuilt, opts), expected)
+
+
+def test_width_inside_a_block():
+    """A frame may end inside the last block of a row: the stride and the
+    plane size cover the whole block."""
+    fmt = PixelFormat(
+        'TESTBLOCK', None, None, None, PixelColorEncoding.RAW, False, (2, 2), ((8, 8),)
+    )
+    width, height = 12, 4
+
+    frame = Frame.from_single_buffer(fmt, width, height, 0, np.zeros(16 * height, dtype=np.uint8))
+    assert frame.strides == (16,)
+    assert frame.planes[0].size == 16 * height
+
+    # A stride that only holds the pixels cuts the last block short.
+    with pytest.raises(ValueError):
+        Frame.from_single_buffer(fmt, width, height, 12, np.zeros(16 * height, dtype=np.uint8))
 
 
 def test_crop_misaligned_raises():

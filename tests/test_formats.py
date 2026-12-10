@@ -8,7 +8,7 @@ from typing import NamedTuple
 
 import pytest
 
-from pixutils.formats.pixelformats import PixelFormat, PixelFormats
+from pixutils.formats.pixelformats import PixelColorEncoding, PixelFormat, PixelFormats
 
 
 class FormatTestData(NamedTuple):
@@ -148,3 +148,34 @@ def test_packed_422_width_aligns_to_two(name: str):
     # odd width.
     fmt = PixelFormats.find_by_name(name)
     assert fmt.align_pixels(21, 3) == (22, 3)
+
+
+# A format that stores a row in blocks of 8 pixels, but whose frames only need
+# an even width. None of the defined formats is like that.
+_BLOCK_FORMAT = PixelFormat(
+    'TESTBLOCK', None, None, None, PixelColorEncoding.RAW, False, (2, 2), ((8, 8),)
+)
+
+
+@pytest.mark.parametrize(
+    ('width', 'stride'),
+    [(2, 8), (8, 8), (10, 16), (2028, 2032), (2032, 2032)],
+)
+def test_stride_rounds_up_to_whole_blocks(width: int, stride: int):
+    assert _BLOCK_FORMAT.stride(width) == stride
+    assert _BLOCK_FORMAT.framesize(width, 4) == stride * 4
+    assert _BLOCK_FORMAT.dumb_size(width, 4) == (stride // 8, 4, 64)
+
+
+def test_stride_rounds_up_to_blocks_before_align():
+    assert _BLOCK_FORMAT.stride(2028, align=16) == 2032
+    assert _BLOCK_FORMAT.stride(2034, align=16) == 2048
+
+
+def test_stride_still_asserts_on_pixel_align():
+    with pytest.raises(AssertionError):
+        _BLOCK_FORMAT.stride(2027)
+    with pytest.raises(AssertionError):
+        PixelFormats.YUYV.stride(21)
+    with pytest.raises(AssertionError):
+        PixelFormats.SRGGB10P.stride(2030)

@@ -49,7 +49,9 @@ class PixelFormat:
         self.libcamera_name = libcamera_name
         self.color = colorencoding
         self.csi2_packed = csi2_packed
-        # pixel alignment (width, height)
+        # The multiples a frame's width and height have to be. This is not
+        # the block size of a plane: a row is stored in whole blocks, but the
+        # frame may end inside the last one.
         self.pixel_align = pixel_align
 
         def adjust_p(p):
@@ -90,6 +92,11 @@ class PixelFormat:
         return int(name[5:])
 
     def stride(self, width: int, plane: int = 0, align=1):
+        """Returns the bytes a row of the plane takes, rounded up to ``align``.
+
+        A row is stored in whole blocks. Where the width is not a multiple of
+        the block's pixels, the last block is only partly used.
+        """
         if plane >= len(self.planes):
             raise RuntimeError()
 
@@ -97,8 +104,7 @@ class PixelFormat:
 
         pi = self.planes[plane]
 
-        assert width % pi.pixels_per_block == 0
-        stride = width // pi.pixels_per_block * pi.bytes_per_block
+        stride = _div_round_up(width, pi.pixels_per_block) * pi.bytes_per_block
 
         assert stride % pi.hsub == 0
         stride = stride // pi.hsub
