@@ -36,7 +36,9 @@ pixutils-conv-png = 'pixutils.tools.conv_png:main'
 [project.optional-dependencies]
 conv = ['numpy', 'opencv-python']
 pixpat = ['pixpat @ git+https://github.com/tomba/pixpat.git@v2.0.0']
-qt = ['PyQt6', 'pyqtgraph']
+# The type stubs of PyQt6 6.12.1 are broken: pyqtSignal() needs an 'arguments'
+# argument, and QWidget.setParent() and QObject.eventFilter() take no None.
+qt = ['PyQt6 != 6.12.1', 'pyqtgraph']
 png = ['Pillow']
 tools = ['pixutils[conv,png,qt]']
 test = ['pytest']
