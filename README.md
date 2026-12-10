@@ -39,7 +39,9 @@ To install only the tools, use pipx or `uv tool`:
 
 Both tools take the file name, followed by the width, height and pixel
 format. The parameters are parsed from the file name when omitted, for
-example `frame-640x480-NV12.raw`. A `.gz` file is decompressed.
+example `frame-640x480-NV12.raw`. The name is split on `-` and `_`; a
+format name that holds a `_` itself, such as `XVYU12_16161616`, is found
+as long as it is written whole. A `.gz` file is decompressed.
 
 The numpy backend covers the common formats on its own; opencv-python
 and pixpat add speed and a few formats and demosaic methods. On a

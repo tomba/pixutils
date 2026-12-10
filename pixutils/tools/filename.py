@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import functools
 import os
 import re
 
@@ -11,24 +12,48 @@ from pixutils.formats import PixelFormats
 __all__ = ['parse_filename_heuristics']
 
 
+@functools.cache
+def _format_re() -> re.Pattern[str]:
+    """A pattern that finds a format name standing between separators or the
+    ends of a file name.
+
+    The alternatives go longest first, so that a name which starts with
+    another one is not cut short.
+    """
+    names = sorted((f.name for f in PixelFormats.get_formats()), key=len, reverse=True)
+    alternatives = '|'.join(re.escape(n) for n in names)
+    return re.compile(rf'(?<![^-_])(?:{alternatives})(?![^-_])')
+
+
 def parse_filename_heuristics(filename):
-    """Try to parse width, height, format, range and encoding from filename"""
+    """Try to parse width, height, format, range and encoding from filename
+
+    The name, without a '.gz' suffix and one more extension, is split on '-'
+    and '_'. A format name has to be written whole and as it is spelled,
+    between separators or the ends of the name; the leftmost one wins.
+    """
     basename = os.path.basename(filename)
     if basename.endswith('.gz'):
         basename = os.path.splitext(basename)[0]
 
     basename_no_ext = os.path.splitext(basename)[0]
 
+    # A format name can hold '_' itself (XVYU12_16161616), so the split would
+    # cut it apart. Look for it in the whole name first and take it out.
+    m = _format_re().search(basename_no_ext)
+    if not m:
+        return None
+
+    fmt = PixelFormats.find_by_name(m[0])
+    basename_no_ext = basename_no_ext[: m.start()] + basename_no_ext[m.end() :]
+
     parts = re.split(r'[-_]', basename_no_ext)
     parts = [p for p in parts if p]
-
-    if not parts:
-        return None
 
     encoding_options = {'bt601', 'bt709', 'bt2020'}
     range_options = {'full', 'limited'}
 
-    result = {}
+    result: dict = {'format': fmt}
 
     remaining_parts = parts[:]
 
@@ -40,17 +65,6 @@ def parse_filename_heuristics(filename):
         elif part_lower in range_options:
             result['range'] = part_lower
             remaining_parts.remove(part)
-
-    for part in remaining_parts[:]:
-        try:
-            result['format'] = PixelFormats.find_by_name(part)
-            remaining_parts.remove(part)
-            break
-        except StopIteration:
-            continue
-
-    if 'format' not in result:
-        return None
 
     for part in remaining_parts:
         if 'x' in part:
